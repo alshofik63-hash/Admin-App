@@ -1,2 +1,285 @@
-# Admin-App
-Shariatpur Online Booking - Private Admin Panel for managing customer bookings, driver applications, payments, and live driver tracking.
+
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#102c25">
+<title>Shariatpur Booking - Admin</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f1f5f3;color:#172c25;font-family:Arial,sans-serif}
+header{background:#102c25;color:white;padding:20px}
+header h2{margin:0 0 6px}
+header p{margin:0;color:#c5ddd1}
+main{max-width:1100px;margin:auto;padding:16px}
+.card{background:white;border-radius:14px;padding:16px;margin:12px 0;box-shadow:0 2px 10px #0000000c}
+input,button,select{font:inherit;padding:12px;border-radius:9px;border:1px solid #ccd8d1}
+input,select{width:100%;margin:7px 0}
+button{background:#176b4b;color:white;border:0;cursor:pointer;margin:4px}
+button.secondary{background:#52665c}
+button.danger{background:#b52c35}
+button:disabled{opacity:.5}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.stat{background:#e5f3eb;padding:15px;border-radius:12px}
+.stat b{font-size:25px;display:block}
+nav{display:flex;flex-wrap:wrap;gap:5px;margin:12px 0}
+nav button{flex:1;min-width:100px}
+.item{border:1px solid #e0e8e3;padding:13px;border-radius:10px;margin:10px 0;overflow-wrap:anywhere}
+.item p{margin:7px 0}
+.small{font-size:13px;color:#63756c}
+.hidden{display:none!important}
+#message{padding:10px;color:#9b2525}
+a{color:#08734b}
+@media(min-width:700px){.grid{grid-template-columns:repeat(4,1fr)}}
+</style>
+</head>
+<body>
+<header>
+<h2>শরীয়তপুর অনলাইন বুকিং</h2>
+<p>Private Administration Panel</p>
+</header>
+
+<main>
+<section id="login" class="card">
+<h3>Admin Login</h3>
+<p class="small">শুধু অনুমোদিত Admin প্রবেশ করতে পারবেন।</p>
+<input id="email" type="email" placeholder="Admin Email">
+<input id="password" type="password" placeholder="Password">
+<button onclick="login()">Login</button>
+<div id="message"></div>
+</section>
+
+<section id="dashboard" class="hidden">
+<div class="card">
+<b id="adminEmail"></b>
+<button class="danger" onclick="logout()">Logout</button>
+</div>
+
+<div class="grid">
+<div class="stat">মোট বুকিং<b id="bookingCount">—</b></div>
+<div class="stat">ড্রাইভার আবেদন<b id="driverCount">—</b></div>
+<div class="stat">অপেক্ষমাণ আবেদন<b id="pendingCount">—</b></div>
+<div class="stat">পেমেন্ট বাকি<b id="unpaidCount">—</b></div>
+</div>
+
+<nav>
+<button onclick="showTab('bookings')">Bookings</button>
+<button onclick="showTab('drivers')">Drivers</button>
+<button onclick="showTab('hotline')">Hotline</button>
+<button onclick="refreshAll()">Refresh</button>
+</nav>
+
+<section id="bookings" class="card">
+<h3>Customer Bookings</h3>
+<button onclick="exportCSV('bookings')">Download Bookings CSV</button>
+<div id="bookingList">লোড হচ্ছে...</div>
+</section>
+
+<section id="drivers" class="card hidden">
+<h3>Driver Applications</h3>
+<button onclick="exportCSV('drivers')">Download Drivers CSV</button>
+<div id="driverList">লোড হচ্ছে...</div>
+</section>
+
+<section id="hotline" class="card hidden">
+<h3>Admin Hotline</h3>
+<p class="small">এখানে নম্বর দিলে এই ডিভাইসে কল করার সুবিধা চালু হবে।</p>
+<input id="hotlineNumber" placeholder="যেমন: 01XXXXXXXXX">
+<button onclick="saveHotline()">Save Hotline</button>
+<p><a id="callLink" href="#">কল করুন</a></p>
+</section>
+</section>
+</main>
+
+<script>
+const SUPABASE_URL = "https://gnyindizcexkuuralnby.supabase.co";
+const SUPABASE_PUBLISHABLE_KEY = "PASTE_YOUR_SUPABASE_PUBLISHABLE_KEY_HERE";
+
+const db = window.supabase.createClient(
+  SUPABASE_URL,
+  SUPABASE_PUBLISHABLE_KEY
+);
+
+let bookingRows = [];
+let driverRows = [];
+let currentUser = null;
+
+function msg(t){
+ document.getElementById("message").textContent=t;
+}
+
+async function login(){
+ const email=document.getElementById("email").value.trim();
+ const password=document.getElementById("password").value;
+ if(!email || !password){msg("Email ও Password দিন।");return;}
+
+ msg("লগইন হচ্ছে...");
+ const {data,error}=await db.auth.signInWithPassword({email,password});
+ if(error){msg("Login failed: "+error.message);return;}
+ await checkAdmin(data.user);
+}
+
+async function checkAdmin(user){
+ if(!user){showLogin();return;}
+
+ const {data,error}=await db
+  .from("admin_users")
+  .select("user_id")
+  .eq("user_id",user.id)
+  .maybeSingle();
+
+ if(error || !data){
+  await db.auth.signOut();
+  showLogin();
+  msg("আপনার Admin অনুমতি নেই।");
+  return;
+ }
+
+ currentUser=user;
+ document.getElementById("login").classList.add("hidden");
+ document.getElementById("dashboard").classList.remove("hidden");
+ document.getElementById("adminEmail").textContent=user.email || "Admin";
+ await refreshAll();
+}
+
+function showLogin(){
+ document.getElementById("login").classList.remove("hidden");
+ document.getElementById("dashboard").classList.add("hidden");
+}
+
+async function logout(){
+ await db.auth.signOut();
+ currentUser=null;
+ showLogin();
+}
+
+function showTab(id){
+ ["bookings","drivers","hotline"].forEach(x=>{
+  document.getElementById(x).classList.toggle("hidden",x!==id);
+ });
+}
+
+async function refreshAll(){
+ if(!currentUser)return;
+ await Promise.all([loadBookings(),loadDrivers()]);
+}
+
+async function loadBookings(){
+ const box=document.getElementById("bookingList");
+ box.textContent="লোড হচ্ছে...";
+ const {data,error}=await db.from("bookings")
+  .select("*").order("created_at",{ascending:false}).limit(500);
+
+ if(error){box.textContent="বুকিং লোড হয়নি: "+error.message;return;}
+ bookingRows=data||[];
+ document.getElementById("bookingCount").textContent=bookingRows.length;
+
+ if(!bookingRows.length){box.textContent="কোনো বুকিং পাওয়া যায়নি।";return;}
+
+ box.innerHTML=bookingRows.map(b=>`
+ <div class="item">
+ <b>${esc(b.customer_name||b.customer||"নাম নেই")}</b>
+ <p>ফোন: ${esc(b.phone||"")}</p>
+ <p>যাত্রা: ${esc(b.pickup||b.origin||"")} → ${esc(b.destination||"")}</p>
+ <p>গাড়ি: ${esc(b.vehicle_type||b.vehicle||"")}</p>
+ <p>তারিখ: ${esc(b.travel_date||b.date||"")} ${esc(b.travel_time||b.time||"")}</p>
+ <p>অবস্থা: <b>${esc(b.status||"")}</b></p>
+ <p class="small">ID: ${esc(b.id||"")}</p>
+ </div>`).join("");
+}
+
+async function loadDrivers(){
+ const box=document.getElementById("driverList");
+ box.textContent="লোড হচ্ছে...";
+ const {data,error}=await db.from("driver_applications")
+  .select("*").order("created_at",{ascending:false}).limit(500);
+
+ if(error){box.textContent="আবেদন লোড হয়নি: "+error.message;return;}
+ driverRows=data||[];
+
+ document.getElementById("driverCount").textContent=driverRows.length;
+ document.getElementById("pendingCount").textContent=
+  driverRows.filter(x=>x.status==="pending").length;
+ document.getElementById("unpaidCount").textContent=
+  driverRows.filter(x=>x.payment_status!=="paid").length;
+
+ if(!driverRows.length){box.textContent="কোনো আবেদন নেই।";return;}
+
+ box.innerHTML=driverRows.map((d,i)=>`
+ <div class="item">
+ <b>${esc(d.full_name||"নাম নেই")}</b>
+ <p>ফোন: ${esc(d.phone||"")}</p>
+ <p>গাড়ি: ${esc(d.vehicle_type||"")} — ${esc(d.vehicle_number||"")}</p>
+ <p>NID: ${esc(d.nid_number||"দেওয়া হয়নি")}</p>
+ <p>লাইসেন্স: ${esc(d.driving_license_number||"দেওয়া হয়নি")}</p>
+ <p>এলাকা: ${esc(d.service_area||"")}</p>
+ <p>আবেদন: <b>${esc(d.status||"")}</b></p>
+ <p>পেমেন্ট: <b>${esc(d.payment_status||"")}</b> — ${esc(d.fee_amount||300)} টাকা</p>
+ <p class="small">Application ID: ${esc(d.id||"")}</p>
+ <button onclick="updateDriver(${i},'status','approved')">Approve</button>
+ <button class="danger" onclick="updateDriver(${i},'status','rejected')">Reject</button>
+ <button class="secondary" onclick="updateDriver(${i},'payment_status','paid')">Payment Paid</button>
+ <button class="secondary" onclick="updateDriver(${i},'payment_status','unpaid')">Payment Unpaid</button>
+ </div>`).join("");
+}
+
+async function updateDriver(index,field,value){
+ const d=driverRows[index];
+ if(!d || !confirm("এই পরিবর্তনটি করতে চান?"))return;
+
+ const {error}=await db.from("driver_applications")
+  .update({[field]:value})
+  .eq("id",d.id);
+
+ if(error){alert("পরিবর্তন হয়নি: "+error.message);return;}
+ alert("পরিবর্তন সফল হয়েছে।");
+ await loadDrivers();
+}
+
+function esc(value){
+ return String(value??"").replace(/[&<>"']/g,c=>({
+ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+ }[c]));
+}
+
+function exportCSV(type){
+ const rows=type==="bookings"?bookingRows:driverRows;
+ if(!rows.length){alert("ডাউনলোড করার তথ্য নেই।");return;}
+ const keys=[...new Set(rows.flatMap(r=>Object.keys(r)))];
+ const csv=[keys.join(","),...rows.map(r=>keys.map(k=>
+  '"'+String(r[k]??"").replace(/"/g,'""')+'"'
+ ).join(","))].join("\n");
+ const blob=new Blob(["\uFEFF"+csv],{type:"text/csv;charset=utf-8"});
+ const url=URL.createObjectURL(blob);
+ const a=document.createElement("a");
+ a.href=url;a.download=type+"-report.csv";a.click();
+ URL.revokeObjectURL(url);
+}
+
+function saveHotline(){
+ const n=document.getElementById("hotlineNumber").value.trim();
+ if(!/^[+0-9 -]{8,20}$/.test(n)){alert("সঠিক Hotline নম্বর দিন।");return;}
+ localStorage.setItem("admin_hotline",n);
+ setHotline(n);
+ alert("এই ডিভাইসে Hotline সংরক্ষিত হয়েছে।");
+}
+
+function setHotline(n){
+ document.getElementById("hotlineNumber").value=n;
+ const link=document.getElementById("callLink");
+ link.href="tel:"+n.replace(/[^+0-9]/g,"");
+ link.textContent="Hotline-এ কল করুন: "+n;
+}
+
+async function init(){
+ const n=localStorage.getItem("admin_hotline")||"";
+ setHotline(n);
+ const {data}=await db.auth.getSession();
+ if(data.session)await checkAdmin(data.session.user);
+}
+init();
+</script>
+</body>
+</html>
