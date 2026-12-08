@@ -30,6 +30,7 @@ nav button{flex:1;min-width:100px}
 .small{font-size:13px;color:#63756c}
 .hidden{display:none!important}
 #message{padding:10px;color:#9b2525;overflow-wrap:anywhere}
+.admin-profile{display:flex;align-items:center;gap:14px;flex-wrap:wrap}.admin-avatar{width:76px;height:76px;border-radius:50%;object-fit:cover;background:#e5eee9;border:2px solid #c9ddd1}.admin-profile-tools{flex:1;min-width:190px}.admin-profile-tools input{max-width:360px}
 a{color:#08734b}
 @media(min-width:700px){.grid{grid-template-columns:repeat(4,1fr)}}
 </style>
@@ -52,8 +53,17 @@ a{color:#08734b}
 
 <section id="dashboard" class="hidden">
 <div class="card">
+<div class="admin-profile">
+<img id="adminPhoto" class="admin-avatar" src="https://placehold.co/160x160?text=Admin" alt="অ্যাডমিনের প্রোফাইল ছবি">
+<div class="admin-profile-tools">
 <b id="adminEmail"></b>
+<p class="small">আপনার অ্যাডমিন প্রোফাইল ছবি</p>
+<input id="adminPhotoFile" type="file" accept="image/jpeg,image/png,image/webp" onchange="previewAdminPhoto(this)">
+<button type="button" onclick="uploadAdminPhoto()">ছবি সংরক্ষণ করুন</button>
+</div>
 <button class="danger" onclick="logout()">Logout</button>
+</div>
+<div id="adminPhotoMessage" class="small" aria-live="polite"></div>
 </div>
 
 <div class="grid">
@@ -144,7 +154,45 @@ async function checkAdmin(user){
  document.getElementById("login").classList.add("hidden");
  document.getElementById("dashboard").classList.remove("hidden");
  document.getElementById("adminEmail").textContent=user.email || "Admin";
+ document.getElementById("adminPhoto").src=user.user_metadata?.avatar_url || "https://placehold.co/160x160?text=Admin";
+ document.getElementById("adminPhotoFile").value="";
+ document.getElementById("adminPhotoMessage").textContent="";
  await refreshAll();
+}
+
+function previewAdminPhoto(input){
+ const file=input.files&&input.files[0];
+ if(!file)return;
+ const allowed=["image/jpeg","image/png","image/webp"];
+ if(!allowed.includes(file.type)){alert("শুধু JPG, PNG অথবা WebP ছবি দিন।");input.value="";return;}
+ if(file.size>5*1024*1024){alert("ছবির আকার ৫ MB-এর বেশি হতে পারবে না।");input.value="";return;}
+ const reader=new FileReader();
+ reader.onload=()=>{document.getElementById("adminPhoto").src=reader.result;};
+ reader.readAsDataURL(file);
+}
+
+async function uploadAdminPhoto(){
+ if(!currentUser){alert("আগে অ্যাডমিন হিসেবে লগইন করুন।");return;}
+ const input=document.getElementById("adminPhotoFile");
+ const file=input.files&&input.files[0];
+ const status=document.getElementById("adminPhotoMessage");
+ if(!file){status.textContent="আগে একটি ছবি নির্বাচন করুন।";return;}
+ const allowed=["image/jpeg","image/png","image/webp"];
+ if(!allowed.includes(file.type)||file.size>5*1024*1024){status.textContent="JPG, PNG বা WebP ছবি দিন (সর্বোচ্চ ৫ MB)।";return;}
+ const ext=file.type==="image/png"?"png":file.type==="image/webp"?"webp":"jpg";
+ const token=(window.crypto&&crypto.randomUUID)?crypto.randomUUID():(Date.now()+"-"+Math.random().toString(36).slice(2));
+ const path="admin-profiles/"+currentUser.id+"/"+token+"."+ext;
+ status.textContent="ছবি আপলোড হচ্ছে...";
+ const {error:uploadError}=await db.storage.from("driver-photos").upload(path,file,{contentType:file.type,upsert:false});
+ if(uploadError){status.textContent="ছবি আপলোড হয়নি: "+uploadError.message;return;}
+ const {data:publicData}=db.storage.from("driver-photos").getPublicUrl(path);
+ const photoUrl=publicData.publicUrl;
+ const {data,error}=await db.auth.updateUser({data:{avatar_url:photoUrl}});
+ if(error){status.textContent="ছবি আপলোড হয়েছে, কিন্তু প্রোফাইলে সংরক্ষণ হয়নি: "+error.message;return;}
+ currentUser=data.user||currentUser;
+ document.getElementById("adminPhoto").src=photoUrl;
+ input.value="";
+ status.textContent="আপনার প্রোফাইল ছবি সফলভাবে সংরক্ষণ হয়েছে।";
 }
 
 function showLogin(){
