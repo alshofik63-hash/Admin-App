@@ -55,6 +55,14 @@ a{color:#08734b}
 <div id="message"></div>
 </section>
 
+<section id="passwordRecovery" class="card hidden">
+ <h3>নতুন অ্যাডমিন পাসওয়ার্ড</h3>
+ <p class="small">নতুন পাসওয়ার্ডটি কমপক্ষে ৮ অক্ষরের দিন।</p>
+ <input id="newAdminPassword" type="password" placeholder="নতুন পাসওয়ার্ড">
+ <button type="button" onclick="saveAdminNewPassword()">পাসওয়ার্ড সংরক্ষণ করুন</button>
+ <div id="recoveryMessage"></div>
+</section>
+
 <section id="dashboard" class="hidden">
 <div class="card">
 <div class="admin-profile">
@@ -126,6 +134,37 @@ let currentUser = null;
 function msg(t){
  document.getElementById("message").textContent=t;
 }
+
+async function sendAdminPasswordReset(){
+ const email=document.getElementById("email").value.trim();
+ if(!email){msg("আগে Admin Email লিখুন।");return;}
+ msg("পাসওয়ার্ড রিসেট ইমেইল পাঠানো হচ্ছে...");
+ const redirectTo=window.location.origin+window.location.pathname;
+ const {error}=await db.auth.resetPasswordForEmail(email,{redirectTo});
+ if(error){msg("Reset email পাঠানো যায়নি: "+error.message);return;}
+ msg("রিসেট লিংক পাঠানো হয়েছে। ইমেইল খুলে লিংকে ক্লিক করুন।");
+}
+
+async function saveAdminNewPassword(){
+ const password=document.getElementById("newAdminPassword").value;
+ const box=document.getElementById("recoveryMessage");
+ if(!password || password.length<8){box.textContent="কমপক্ষে ৮ অক্ষরের পাসওয়ার্ড দিন।";return;}
+ const {error}=await db.auth.updateUser({password});
+ if(error){box.textContent="পাসওয়ার্ড বদলানো যায়নি: "+error.message;return;}
+ box.textContent="পাসওয়ার্ড বদলানো হয়েছে। এখন লগইন করুন।";
+ await db.auth.signOut();
+ document.getElementById("passwordRecovery").classList.add("hidden");
+ showLogin();
+ msg("নতুন পাসওয়ার্ড দিয়ে লগইন করুন।");
+}
+
+db.auth.onAuthStateChange((event,session)=>{
+ if(event==="PASSWORD_RECOVERY"){
+  document.getElementById("login").classList.add("hidden");
+  document.getElementById("passwordRecovery").classList.remove("hidden");
+  document.getElementById("dashboard").classList.add("hidden");
+ }
+});
 
 async function login(){
  const email=document.getElementById("email").value.trim();
