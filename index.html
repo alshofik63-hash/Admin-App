@@ -65,7 +65,7 @@ a{color:#08734b}
 
 <nav>
 <button onclick="showTab('bookings')">Bookings</button>
-<button onclick="showTab('drivers')">Drivers</button>
+<button onclick="showTab('drivers')">Drivers</button><button onclick="showTab('reports')">Reports</button>
 <button onclick="showTab('hotline')">Hotline</button>
 <button onclick="refreshAll()">Refresh</button>
 </nav>
@@ -82,6 +82,7 @@ a{color:#08734b}
 <div id="driverList">লোড হচ্ছে...</div>
 </section>
 
+<section id="reports" class="card hidden"><h3>Customer Reports</h3><div id="reportList">লোড হচ্ছে...</div></section>
 <section id="hotline" class="card hidden">
 <h3>Admin Hotline</h3>
 <input id="hotlineNumber" placeholder="Hotline Number">
@@ -96,7 +97,7 @@ a{color:#08734b}
 const SUPABASE_URL = "https://gnyindizcexkuuralnby.supabase.co";
 
 // এখানে আপনার sb_publishable_ দিয়ে শুরু হওয়া Key বসাবেন।
-const SUPABASE_PUBLISHABLE_KEY = "PASTE_YOUR_SUPABASE_PUBLISHABLE_KEY_HERE"sb_publishable_dpwDISoGYwfFEyADJ6dqYw_BHrtY7tV;
+const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_dpwDISoGYwfFEyADJ6dqYw_BHrtY7tV";
 
 const db = window.supabase.createClient(
   SUPABASE_URL,
@@ -105,6 +106,7 @@ const db = window.supabase.createClient(
 
 let bookingRows = [];
 let driverRows = [];
+let reportRows = [];
 let currentUser = null;
 
 function msg(t){
@@ -157,14 +159,16 @@ async function logout(){
 }
 
 function showTab(id){
- ["bookings","drivers","hotline"].forEach(x=>{
+ ["bookings","drivers","reports","hotline"].forEach(x=>{
   document.getElementById(x).classList.toggle("hidden",x!==id);
  });
 }
 
 async function refreshAll(){
  if(!currentUser)return;
- await Promise.all([loadBookings(),loadDrivers()]);
+ await loadDrivers();
+ await loadBookings();
+ await loadReports();
 }
 
 async function loadBookings(){
@@ -187,6 +191,11 @@ async function loadBookings(){
  <p>গাড়ি: ${esc(b.vehicle_type||b.vehicle||"")}</p>
  <p>তারিখ: ${esc(b.travel_date||b.date||"")} ${esc(b.travel_time||b.time||"")}</p>
  <p>অবস্থা: <b>${esc(b.status||"")}</b></p>
+ <label>ড্রাইভার বরাদ্দ</label>
+ <select onchange="assignDriver('${esc(b.id||"")}',this.value)">
+ <option value="">ড্রাইভার নির্বাচন করুন</option>
+ ${driverRows.filter(d=>d.status==="approved"&&d.payment_status==="paid"&&d.driver_user_id).map(d=>'<option value="'+esc(d.driver_user_id)+'" '+(b.driver_user_id===d.driver_user_id?'selected':'')+'>'+esc(d.full_name)+' · '+esc(d.phone)+'</option>').join("")}
+ </select>
  <p class="small">ID: ${esc(b.id||"")}</p>
  </div>`).join("");
 }
@@ -211,12 +220,14 @@ async function loadDrivers(){
  box.innerHTML=driverRows.map((d,i)=>`
  <div class="item">
  <b>${esc(d.full_name||"নাম নেই")}</b>
+ ${d.photo_url?'<img src="'+esc(d.photo_url)+'" alt="ড্রাইভারের ছবি" style="width:76px;height:76px;object-fit:cover;border-radius:50%;display:block;margin:8px 0">':'<p class="small">ড্রাইভারের ছবি নেই</p>'}
  <p>ফোন: ${esc(d.phone||"")}</p>
  <p>গাড়ি: ${esc(d.vehicle_type||"")} — ${esc(d.vehicle_number||"")}</p>
  <p>NID: ${esc(d.nid_number||"দেওয়া হয়নি")}</p>
  <p>লাইসেন্স: ${esc(d.driving_license_number||"দেওয়া হয়নি")}</p>
  <p>এলাকা: ${esc(d.service_area||"")}</p>
  <p>আবেদন: <b>${esc(d.status||"")}</b></p>
+ <p>ড্রাইভার অবস্থা: <b>${esc(d.availability_status||"free")}</b></p>
  <p>পেমেন্ট: <b>${esc(d.payment_status||"")}</b> — ${esc(d.fee_amount||300)} টাকা</p>
  <p class="small">Application ID: ${esc(d.id||"")}</p>
  <button onclick="updateDriver(${i},'status','approved')">Approve</button>
@@ -236,6 +247,29 @@ async function updateDriver(index,field,value){
  if(error){alert("পরিবর্তন হয়নি: "+error.message);return;}
  alert("পরিবর্তন সফল হয়েছে।");
  await loadDrivers();
+}
+
+async function assignDriver(bookingId,driverUid){
+ if(!currentUser||!driverUid)return;
+ const approved=driverRows.find(d=>d.driver_user_id===driverUid&&d.status==="approved"&&d.payment_status==="paid");
+ if(!approved){alert("শুধু অনুমোদিত ও পেমেন্ট যাচাইকৃত ড্রাইভার বরাদ্দ করা যাবে।");return;}
+ const {error}=await db.from("bookings").update({driver_user_id:driverUid}).eq("id",bookingId);
+ if(error){alert("ড্রাইভার বরাদ্দ হয়নি: "+error.message);return;}
+ alert("ড্রাইভার বরাদ্দ হয়েছে।");await loadBookings();
+}
+async function loadReports(){
+ const box=document.getElementById("reportList");if(!box)return;
+ box.textContent="লোড হচ্ছে...";
+ const {data,error}=await db.from("customer_reports").select("*").order("created_at",{ascending:false}).limit(300);
+ if(error){box.textContent="রিপোর্ট লোড হয়নি: "+error.message+" (Supabase SQL migration চালানো হয়েছে কি না দেখুন)";return;}
+ reportRows=data||[];
+ box.innerHTML=reportRows.length?reportRows.map((r,i)=>'<div class="item"><b>'+esc(r.report_type||"রিপোর্ট")+'</b><p>নাম: '+esc(r.customer_name||"—")+' · ফোন: '+esc(r.phone||"—")+'<br>বুকিং: '+esc(r.booking_id||"—")+'<br>'+esc(r.message||"")+'<br>স্ট্যাটাস: '+esc(r.status||"new")+'</p><button onclick="updateReport('+i+',"resolved")">সমাধান হয়েছে</button></div>').join(""):"কোনো রিপোর্ট নেই।";
+}
+async function updateReport(index,status){
+ const r=reportRows[index];if(!r)return;
+ const {error}=await db.from("customer_reports").update({status}).eq("id",r.id);
+ if(error){alert("রিপোর্ট আপডেট হয়নি: "+error.message);return;}
+ await loadReports();
 }
 
 function esc(value){
