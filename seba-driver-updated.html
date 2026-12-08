@@ -66,7 +66,7 @@ nav button{border:0;background:none;color:var(--muted);font:inherit;font-size:12
 <section id="apply" class="view">
   <div class="card">
     <h2>ড্রাইভার হিসেবে আবেদন</h2>
-    <p class="hint">আবেদন ফি ৩০০ টাকা। ফি ও তথ্য যাচাইয়ের পর অ্যাডমিন অনুমোদন দেবেন।</p>
+    <p class="hint">ড্রাইভার হিসেবে আবেদন ও অ্যাপ ব্যবহার সম্পূর্ণ বিনামূল্যে। তথ্য যাচাইয়ের পর অ্যাডমিন অনুমোদন দেবেন।</p>
     <label>কে আবেদন করছেন?</label>
     <select id="applicantType"><option value="self">নিজের জন্য</option><option value="on_behalf">অন্যের হয়ে</option></select>
     <div id="applicantFields" class="hidden">
@@ -78,10 +78,9 @@ nav button{border:0;background:none;color:var(--muted);font:inherit;font-size:12
     <label>গাড়ির ধরন</label>
     <select id="driverVehicle"><option value="">নির্বাচন করুন</option><option>পিকআপ</option><option>প্রাইভেট কার</option><option>সিএনজি</option><option>মোটরসাইকেল</option><option>মাইক্রোবাস</option><option>অ্যাম্বুলেন্স</option></select>
     <div class="row"><div><label>গাড়ির নম্বর</label><input id="driverVehicleNumber"></div><div><label>সেবার এলাকা</label><input id="driverArea" placeholder="যেমন: শরীয়তপুর সদর"></div></div>
-    <div class="row"><div><label>পেমেন্ট মাধ্যম</label><select id="driverPaymentMethod"><option value="">পরে দেব</option><option>bKash</option><option>Nagad</option><option>Rocket</option></select></div><div><label>ট্রানজেকশন আইডি</label><input id="driverTransactionId"></div></div>
     <label>লগইন ইমেইল <span class="hint">(অনুমোদনের পর এটা দিয়ে লগইন করবেন)</span></label><input id="driverAccEmail" type="email" autocomplete="email" placeholder="আপনার ইমেইল">
     <label>পাসওয়ার্ড (কমপক্ষে ৬ অক্ষর)</label><input id="driverAccPassword" type="password" autocomplete="new-password" placeholder="নতুন পাসওয়ার্ড দিন">
-    <label class="consent"><input id="driverConsent" type="checkbox"><span>আমি সম্মতি দিচ্ছি যে আবেদন যাচাইয়ের জন্য আমার নাম, ফোন, গাড়ি ও পেমেন্টের তথ্য সেবাদাতার কাছে পাঠানো হবে।</span></label>
+    <label class="consent"><input id="driverConsent" type="checkbox"><span>আমি সম্মতি দিচ্ছি যে আবেদন যাচাইয়ের জন্য আমার নাম, ফোন ও গাড়ির তথ্য সেবাদাতার কাছে পাঠানো হবে।</span></label>
     <button class="primary" id="driverApplyButton">আবেদন জমা দিন</button>
     <p id="driverApplyMessage" class="hint" role="status"></p>
   </div>
@@ -119,7 +118,7 @@ async function getApprovedDriver(){
   if(!db)return null;
   const {data:{session}}=await db.auth.getSession();
   if(!session)return null;
-  const {data,error}=await db.from("driver_applications").select("id,full_name").eq("driver_user_id",session.user.id).eq("status","approved").eq("payment_status","paid").maybeSingle();
+  const {data,error}=await db.from("driver_applications").select("id,full_name").eq("driver_user_id",session.user.id).eq("status","approved").maybeSingle();
   if(error||!data)return null;
   return {...data,uid:session.user.id};
 }
@@ -299,16 +298,16 @@ async function submitApplication(){
     if(se){msg.textContent="অ্যাকাউন্ট খোলা যায়নি: "+se.message;return;}
     if(!su.user||(su.user.identities&&su.user.identities.length===0)){msg.textContent="এই ইমেইলে আগে অ্যাকাউন্ট খোলা আছে। অন্য ইমেইল দিন বা লগইন করুন।";return;}
     const newUid=su.user.id;
-    const p={driver_user_id:newUid,applicant_type:type,applicant_name:type==="on_behalf"?v("applicantName"):null,applicant_phone:type==="on_behalf"?v("applicantPhone"):null,full_name:v("driverFullName"),phone:v("driverPhone"),vehicle_type:v("driverVehicle"),vehicle_number:v("driverVehicleNumber"),service_area:v("driverArea"),status:"pending",payment_status:"unpaid",fee_amount:300,payment_method:v("driverPaymentMethod")||null,transaction_id:v("driverTransactionId")||null};
+    const p={driver_user_id:newUid,applicant_type:type,applicant_name:type==="on_behalf"?v("applicantName"):null,applicant_phone:type==="on_behalf"?v("applicantPhone"):null,full_name:v("driverFullName"),phone:v("driverPhone"),vehicle_type:v("driverVehicle"),vehicle_number:v("driverVehicleNumber"),service_area:v("driverArea"),status:"pending",payment_status:"paid",fee_amount:0,payment_method:null,transaction_id:null};
     const {error}=await db.from("driver_applications").insert(p);
     await db.auth.signOut();
     if(error){msg.textContent="আবেদন জমা হয়নি: "+error.message;return;}
     let tg=" Telegram-এ নোটিফিকেশন পাঠানো হয়েছে।";
-    try{await sendTelegram({action:"driver-application",driverName:p.full_name,driverPhone:p.phone,vehicle:p.vehicle_type,plate:p.vehicle_number,area:p.service_area,applicantType:p.applicant_type,applicantName:p.applicant_name||"",applicantPhone:p.applicant_phone||"",payMethod:p.payment_method||"",trxId:p.transaction_id||"",fee:p.fee_amount});}
+    try{await sendTelegram({action:"driver-application",driverName:p.full_name,driverPhone:p.phone,vehicle:p.vehicle_type,plate:p.vehicle_number,area:p.service_area,applicantType:p.applicant_type,applicantName:p.applicant_name||"",applicantPhone:p.applicant_phone||"",payMethod:"",trxId:"",fee:0});}
     catch(e){tg=" তবে Telegram নোটিফিকেশন যায়নি: "+e.message;}
-    ["applicantName","applicantPhone","driverFullName","driverPhone","driverVehicle","driverVehicleNumber","driverArea","driverPaymentMethod","driverTransactionId","driverAccEmail","driverAccPassword"].forEach(id=>$(id).value="");
+    ["applicantName","applicantPhone","driverFullName","driverPhone","driverVehicle","driverVehicleNumber","driverArea","driverAccEmail","driverAccPassword"].forEach(id=>$(id).value="");
     $("applicantType").value="self";toggleApplicant();$("driverConsent").checked=false;
-    msg.textContent="আবেদন জমা হয়েছে। ৩০০ টাকা ফি ও তথ্য যাচাইয়ের পর অনুমোদন হবে। অনুমোদনের পর এই ইমেইল ও পাসওয়ার্ড দিয়ে লগইন করুন।"+tg;
+    msg.textContent="আবেদন জমা হয়েছে। কোনো আবেদন ফি নেই। তথ্য যাচাই ও অ্যাডমিন অনুমোদনের পর এই ইমেইল ও পাসওয়ার্ড দিয়ে লগইন করুন।"+tg;
   }catch(e){msg.textContent="সমস্যা: "+e.message;}
   finally{btn.disabled=false;}
 }
