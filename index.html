@@ -83,7 +83,7 @@ a{color:#08734b}
 <div class="stat">মোট বুকিং<b id="bookingCount">—</b></div>
 <div class="stat">ড্রাইভার আবেদন<b id="driverCount">—</b></div>
 <div class="stat">অপেক্ষমাণ আবেদন<b id="pendingCount">—</b></div>
-<div class="stat">পেমেন্ট বাকি<b id="unpaidCount">—</b></div>
+<div class="stat">বিনামূল্যের আবেদন<b id="unpaidCount">—</b></div>
 </div>
 
 <nav>
@@ -286,7 +286,7 @@ async function loadBookings(){
  <label>ড্রাইভার বরাদ্দ</label>
  <select onchange="assignDriver('${esc(b.id||"")}',this.value)">
  <option value="">ড্রাইভার নির্বাচন করুন</option>
- ${driverRows.filter(d=>d.status==="approved"&&d.payment_status==="paid"&&d.driver_user_id).map(d=>'<option value="'+esc(d.driver_user_id)+'" '+(b.driver_user_id===d.driver_user_id?'selected':'')+'>'+esc(d.full_name)+' · '+esc(d.phone)+'</option>').join("")}
+ ${driverRows.filter(d=>d.status==="approved"&&d.driver_user_id).map(d=>'<option value="'+esc(d.driver_user_id)+'" '+(b.driver_user_id===d.driver_user_id?'selected':'')+'>'+esc(d.full_name)+' · '+esc(d.phone)+'</option>').join("")}
  </select>
  <p class="small">ID: ${esc(b.id||"")}</p>
  </div>`).join("");
@@ -308,7 +308,7 @@ async function loadDrivers(){
  document.getElementById("pendingCount").textContent=
   driverRows.filter(x=>x.status==="pending").length;
  document.getElementById("unpaidCount").textContent=
-  driverRows.filter(x=>x.payment_status!=="paid").length;
+  0;
 
  if(!driverRows.length){box.textContent="কোনো আবেদন নেই।";return;}
 
@@ -324,12 +324,10 @@ async function loadDrivers(){
  <p>এলাকা: ${esc(d.service_area||"")}</p>
  <p>আবেদন: <b>${esc(d.status||"")}</b></p>
  <p>ড্রাইভার অবস্থা: <b>${esc(d.availability_status||"free")}</b></p>
- <p>পেমেন্ট: <b>${esc(d.payment_status||"")}</b> — ${esc(d.fee_amount||300)} টাকা</p>
+ <p>আবেদন ফি: <b>সম্পূর্ণ ফ্রি</b></p>
  <p class="small">Application ID: ${esc(d.id||"")}</p>
  <button onclick="updateDriver(${i},'status','approved')">Approve</button>
  <button class="danger" onclick="updateDriver(${i},'status','rejected')">Reject</button>
- <button class="secondary" onclick="updateDriver(${i},'payment_status','paid')">Payment Paid</button>
- <button class="secondary" onclick="updateDriver(${i},'payment_status','unpaid')">Payment Unpaid</button>
  </div>`).join("");
 }
 
@@ -347,8 +345,8 @@ async function updateDriver(index,field,value){
 
 async function assignDriver(bookingId,driverUid){
  if(!currentUser||!driverUid)return;
- const approved=driverRows.find(d=>d.driver_user_id===driverUid&&d.status==="approved"&&d.payment_status==="paid");
- if(!approved){alert("শুধু অনুমোদিত ও পেমেন্ট যাচাইকৃত ড্রাইভার বরাদ্দ করা যাবে।");return;}
+ const approved=driverRows.find(d=>d.driver_user_id===driverUid&&d.status==="approved");
+ if(!approved){alert("শুধু অনুমোদিত ড্রাইভার বরাদ্দ করা যাবে।");return;}
  const {error}=await db.from("bookings").update({driver_user_id:driverUid}).eq("id",bookingId);
  if(error){alert("ড্রাইভার বরাদ্দ হয়নি: "+error.message);return;}
  alert("ড্রাইভার বরাদ্দ হয়েছে।");await loadBookings();
