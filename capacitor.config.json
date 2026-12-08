@@ -1,0 +1,8 @@
+{
+  "appId": "com.seba.admin",
+  "appName": "সেবা অ্যাডমিন",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "https"
+  }
+}
