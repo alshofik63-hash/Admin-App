@@ -1,0 +1,6 @@
+{
+  "name": "admin-app",
+  "version": "1.0.0",
+  "private": true,
+  "description": "SEBA Android app wrapper build"
+}
