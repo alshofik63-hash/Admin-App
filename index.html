@@ -208,6 +208,9 @@ async function loadDrivers(){
 
  if(error){box.textContent="আবেদন লোড হয়নি: "+error.message;return;}
  driverRows=data||[];
+ const {data:locationData}=await db.from("driver_locations").select("*").eq("is_active",true).order("updated_at",{ascending:false}).limit(500);
+ const driverLocations=locationData||[];
+ const locationFor=uid=>driverLocations.find(loc=>loc.driver_user_id===uid);
 
  document.getElementById("driverCount").textContent=driverRows.length;
  document.getElementById("pendingCount").textContent=
@@ -222,6 +225,7 @@ async function loadDrivers(){
  <b>${esc(d.full_name||"নাম নেই")}</b>
  ${d.photo_url?'<img src="'+esc(d.photo_url)+'" alt="ড্রাইভারের ছবি" style="width:76px;height:76px;object-fit:cover;border-radius:50%;display:block;margin:8px 0">':'<p class="small">ড্রাইভারের ছবি নেই</p>'}
  <p>ফোন: ${esc(d.phone||"")}</p>
+ ${locationFor(d.driver_user_id)?'<p>লাইভ লোকেশন: <a target="_blank" rel="noopener" href="https://www.google.com/maps?q='+locationFor(d.driver_user_id).latitude+','+locationFor(d.driver_user_id).longitude+'">ম্যাপে দেখুন</a><br><span class="small">আপডেট: '+new Date(locationFor(d.driver_user_id).updated_at).toLocaleString("bn-BD")+'</span></p>':'<p class="small">লাইভ লোকেশন এখন শেয়ার হচ্ছে না</p>'}
  <p>গাড়ি: ${esc(d.vehicle_type||"")} — ${esc(d.vehicle_number||"")}</p>
  <p>NID: ${esc(d.nid_number||"দেওয়া হয়নি")}</p>
  <p>লাইসেন্স: ${esc(d.driving_license_number||"দেওয়া হয়নি")}</p>
