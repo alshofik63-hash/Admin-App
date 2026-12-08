@@ -1,0 +1,76 @@
+name: Build Three Separate SEBA Android APKs
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'index.html'
+      - 'customer-premium.html'
+      - 'seba-driver-updated.html'
+      - 'package.json'
+      - '.github/workflows/build-three-apks.yml'
+permissions:
+  contents: read
+jobs:
+  build:
+    name: Build ${{ matrix.label }} APK
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: Admin
+            file: index.html
+            app_id: com.seba.admin
+            app_name: SEBA Admin
+            artifact: seba-admin-apk
+          - label: Customer
+            file: customer-premium.html
+            app_id: com.seba.customer
+            app_name: Shariatpur Booking
+            artifact: seba-customer-apk
+          - label: Driver
+            file: seba-driver-updated.html
+            app_id: com.seba.driver
+            app_name: SEBA Driver
+            artifact: seba-driver-apk
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install Capacitor
+        run: |
+          npm install
+          npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
+      - name: Prepare selected app
+        run: |
+          mkdir -p www
+          cp "${{ matrix.file }}" www/index.html
+          cat > capacitor.config.json <<'EOF'
+          {
+            "appId": "${{ matrix.app_id }}",
+            "appName": "${{ matrix.app_name }}",
+            "webDir": "www",
+            "server": { "androidScheme": "https" }
+          }
+          EOF
+      - name: Generate Android project
+        run: |
+          npx cap add android
+          npx cap sync android
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Build installable debug APK
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 30
