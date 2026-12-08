@@ -263,7 +263,7 @@ async function loadReports(){
  const {data,error}=await db.from("customer_reports").select("*").order("created_at",{ascending:false}).limit(300);
  if(error){box.textContent="রিপোর্ট লোড হয়নি: "+error.message+" (Supabase SQL migration চালানো হয়েছে কি না দেখুন)";return;}
  reportRows=data||[];
- box.innerHTML=reportRows.length?reportRows.map((r,i)=>'<div class="item"><b>'+esc(r.report_type||"রিপোর্ট")+'</b><p>নাম: '+esc(r.customer_name||"—")+' · ফোন: '+esc(r.phone||"—")+'<br>বুকিং: '+esc(r.booking_id||"—")+'<br>'+esc(r.message||"")+'<br>স্ট্যাটাস: '+esc(r.status||"new")+'</p><button onclick="updateReport('+i+',"resolved")">সমাধান হয়েছে</button></div>').join(""):"কোনো রিপোর্ট নেই।";
+ box.innerHTML=reportRows.length?reportRows.map((r,i)=>'<div class="item"><b>'+esc(r.report_type||"রিপোর্ট")+'</b><p>নাম: '+esc(r.customer_name||"—")+' · ফোন: '+esc(r.phone||"—")+'<br>বুকিং: '+esc(r.booking_id||"—")+'<br>'+esc(r.message||"")+'<br>স্ট্যাটাস: '+esc(r.status||"new")+'</p><button onclick="updateReport('+i+',&quot;resolved&quot;)">সমাধান হয়েছে</button></div>').join(""):"কোনো রিপোর্ট নেই।";
 }
 async function updateReport(index,status){
  const r=reportRows[index];if(!r)return;
