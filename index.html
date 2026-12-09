@@ -335,13 +335,19 @@ async function loadDrivers(){
 
 async function updateDriver(index,field,value){
  const d=driverRows[index];
- if(!d || !confirm("এই পরিবর্তনটি করতে চান?"))return;
+ if(!d)return;
+ if(field==="status"&&value==="approved"){
+  if(!d.driver_user_id){alert("এই আবেদনের সঙ্গে লগইন অ্যাকাউন্ট যুক্ত নেই। আবেদনটি অনুমোদন করা যাচ্ছে না।");return;}
+  if(!confirm("ড্রাইভারের তথ্য এবং ৩০০ টাকা আবেদন ফি হাতে-কলমে যাচাই করেছেন? নিশ্চিত করলে আবেদন অনুমোদিত হবে এবং ড্রাইভার লগইন করতে পারবেন।"))return;
+ }else if(!confirm("এই পরিবর্তনটি করতে চান?"))return;
 
+ const update={ [field]:value };
+ if(field==="status"&&value==="approved")update.payment_status="paid";
  const {error}=await db.from("driver_applications")
-  .update({[field]:value}).eq("id",d.id);
+  .update(update).eq("id",d.id);
 
  if(error){alert("পরিবর্তন হয়নি: "+error.message);return;}
- alert("পরিবর্তন সফল হয়েছে।");
+ alert(value==="approved"?"ড্রাইভার অনুমোদিত হয়েছে। এখন একই ইমেইল ও পাসওয়ার্ড দিয়ে লগইন করতে পারবেন।":"পরিবর্তন সফল হয়েছে।");
  await loadDrivers();
 }
 
