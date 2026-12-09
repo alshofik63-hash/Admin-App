@@ -83,7 +83,7 @@ a{color:#08734b}
 <div class="stat">মোট বুকিং<b id="bookingCount">—</b></div>
 <div class="stat">ড্রাইভার আবেদন<b id="driverCount">—</b></div>
 <div class="stat">অপেক্ষমাণ আবেদন<b id="pendingCount">—</b></div>
-<div class="stat">বিনামূল্যের আবেদন<b id="unpaidCount">—</b></div>
+<div class="stat">অপরিশোধিত আবেদন<b id="unpaidCount">—</b></div>
 </div>
 
 <nav>
@@ -308,7 +308,7 @@ async function loadDrivers(){
  document.getElementById("pendingCount").textContent=
   driverRows.filter(x=>x.status==="pending").length;
  document.getElementById("unpaidCount").textContent=
-  0;
+  driverRows.filter(x=>x.payment_status!=="paid").length;
 
  if(!driverRows.length){box.textContent="কোনো আবেদন নেই।";return;}
 
@@ -324,7 +324,9 @@ async function loadDrivers(){
  <p>এলাকা: ${esc(d.service_area||"")}</p>
  <p>আবেদন: <b>${esc(d.status||"")}</b></p>
  <p>ড্রাইভার অবস্থা: <b>${esc(d.availability_status||"free")}</b></p>
- <p>আবেদন ফি: <b>সম্পূর্ণ ফ্রি</b></p>
+ <p>আবেদন ফি: <b>৩০০ টাকা</b></p>
+ <p>পেমেন্ট মাধ্যম: ${esc(d.payment_method||"দেওয়া হয়নি")} · ট্রানজেকশন: ${esc(d.transaction_id||"দেওয়া হয়নি")}</p>
+ <p>পেমেন্ট অবস্থা: <b>${esc(d.payment_status||"unpaid")}</b></p>
  <p class="small">Application ID: ${esc(d.id||"")}</p>
  <button onclick="updateDriver(${i},'status','approved')">Approve</button>
  <button class="danger" onclick="updateDriver(${i},'status','rejected')">Reject</button>
