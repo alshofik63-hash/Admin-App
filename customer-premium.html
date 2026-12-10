@@ -215,6 +215,6 @@ async function showCustomerTracker(token){
 const trackingToken=new URLSearchParams(location.search).get("track");
 if(trackingToken){location.hash="trackingPanel";showCustomerTracker(trackingToken);}
 </script>
-<script>if("serviceWorker" in navigator&&location.protocol.startsWith("http"))window.addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));</script>
+<script>if("serviceWorker" in navigator&&location.protocol.startsWith("http"))window.addEventListener("load",()=>navigator.serviceWorker.register("./service-worker.js").catch(()=>{}));</script>
 </body>
 </html>
