@@ -322,7 +322,7 @@ $("tabDashboard").addEventListener("click",()=>showView("dashboard"));
 $("tabApply").addEventListener("click",()=>showView("apply"));
 const trackingToken=new URLSearchParams(location.search).get("track");
 if(trackingToken)showCustomerTracker(trackingToken);else init();
-if("serviceWorker" in navigator&&location.protocol.startsWith("http"))window.addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));
+if("serviceWorker" in navigator&&location.protocol.startsWith("http"))window.addEventListener("load",()=>navigator.serviceWorker.register("./service-worker.js").catch(()=>{}));
 </script>
 </body>
 </html>
